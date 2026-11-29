@@ -316,7 +316,10 @@ dialog::backdrop { background: oklch(20% 0.03 245 / 0.45); backdrop-filter: blur
 @keyframes okno { from { opacity: 0; transform: scale(0.95) translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes zatemni { from { opacity: 0; } }
 dialog form { display: grid; gap: 0.8rem; }
-dialog h2 { margin-bottom: 0.2rem; }
+dialog h2 { margin-bottom: -0.4rem; }
+.gumb-google { width: 100%; padding: 0.7rem 1rem; }
+.locilo { display: flex; align-items: center; gap: 0.8rem; color: var(--siva); font-size: 0.85rem; }
+.locilo::before, .locilo::after { content: ""; flex: 1; height: 1px; background: var(--rob-mocan); }
 
 /* ---------- Telefon ---------- */
 @media (max-width: 800px) {

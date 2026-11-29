@@ -2,6 +2,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut,
+  GoogleAuthProvider, signInWithPopup,
 } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
@@ -63,14 +64,21 @@ export function prevediNapako(koda) {
     "auth/invalid-credential": "Napačna e-pošta ali geslo.",
     "auth/user-not-found": "Uporabnik ne obstaja.",
     "auth/wrong-password": "Napačno geslo.",
-    "auth/operation-not-allowed": "Prijava z e-pošto ni vklopljena v Firebase.",
+    "auth/operation-not-allowed": "Ta način prijave ni vklopljen v Firebase.",
+    "auth/popup-blocked": "Brskalnik je blokiral okno za prijavo. Dovoli pojavna okna in poskusi znova.",
+    "auth/unauthorized-domain": "Ta domena ni dovoljena v Firebase (Authentication → Settings → Authorized domains).",
+    "auth/account-exists-with-different-credential": "Ta e-pošta je že registrirana z geslom. Prijavi se z geslom.",
     "auth/too-many-requests": "Preveč poskusov, poskusi čez nekaj minut.",
   }[koda] || "Napaka: " + (koda || "neznana");
 }
 
 
 // ---------- Ikone (ena debelina črte za vse) ----------
-const svg = (d, razred = "ikona") => `<svg viewBox="0 0 24 24" class="${razred}" aria-hidden="true">${d}</svg>`;
+// Velikost in obliko ima ikona tudi brez CSS-ja, da nikoli ne postane velika črna lisa.
+const svg = (d, razred = "ikona") => {
+  const v = razred.includes("mala") ? 15 : 20;
+  return `<svg viewBox="0 0 24 24" class="${razred}" width="${v}" height="${v}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+};
 export const IKONE = {
   gora: svg('<path d="M2.5 19.5 9 8.5l3.5 5.5 2.5-3.5 6.5 9z"/>'),
   goraMala: svg('<path d="M2.5 19.5 9 8.5l3.5 5.5 2.5-3.5 6.5 9z"/>', "ikona mala"),
@@ -85,7 +93,7 @@ export const IKONE = {
   smeti: svg('<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5"/>'),
   trend: svg('<path d="M3.5 17 9 11.5l3.5 3.5 8-8"/><path d="M15.5 7h5v5"/>'),
 };
-const ZNAK = '<span class="logo-znak"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18.5 9.3 8l3.4 5.4 2.3-3.2 6 8.3z" fill="white"/></svg></span>';
+const ZNAK = '<span class="logo-znak"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 18.5 9.3 8l3.4 5.4 2.3-3.2 6 8.3z" fill="white"/></svg></span>';
 
 // ---------- Stanje prijave ----------
 export let uporabnik = null;
@@ -130,6 +138,9 @@ $("glava").innerHTML = `
   <dialog id="prijava-dialog">
     <form id="obrazec-prijava" method="dialog">
       <h2>Prijava</h2>
+      <p class="majhno">Pridruži se skupnosti planincev.</p>
+      <button type="button" class="gumb gumb-svetel gumb-google" id="prijava-google"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h5.9a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14.2a6.6 6.6 0 0 1 0-4.3V7H2.1a11 11 0 0 0 0 9.9l3.7-2.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2.1 7l3.7 2.9C6.7 7.3 9.1 5.4 12 5.4z"/></svg> Nadaljuj z Googlom</button>
+      <div class="locilo"><span>ali z e-pošto</span></div>
       <input id="prijava-email" type="email" placeholder="E-pošta" required autocomplete="email">
       <input id="prijava-geslo" type="password" placeholder="Geslo (vsaj 6 znakov)" required minlength="6" autocomplete="current-password">
       <p id="prijava-napaka" class="napaka" role="alert"></p>
@@ -151,6 +162,17 @@ setTimeout(() => document.querySelectorAll(".vstop").forEach((el) => el.classLis
 $("gumb-prijava").addEventListener("click", odpriPrijavo);
 $("prijava-zapri").addEventListener("click", () => $("prijava-dialog").close());
 $("gumb-odjava").addEventListener("click", () => signOut(auth));
+$("prijava-google").addEventListener("click", async () => {
+  $("prijava-napaka").textContent = "";
+  try {
+    await signInWithPopup(auth, new GoogleAuthProvider());
+    $("prijava-dialog").close();
+  } catch (err) {
+    if (err.code !== "auth/popup-closed-by-user" && err.code !== "auth/cancelled-popup-request") {
+      $("prijava-napaka").textContent = prevediNapako(err.code);
+    }
+  }
+});
 $("obrazec-prijava").addEventListener("submit", async (e) => {
   e.preventDefault();
   const email = $("prijava-email").value.trim();
