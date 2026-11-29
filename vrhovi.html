@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Vrhovi – Stezosled</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -14,7 +17,7 @@
     <p class="podnaslov">Pregled slovenskih vrhov. Označi, kje si že bil, in poglej, koliko planincev je bilo tam pred tabo.</p>
 
     <div class="filter kartica">
-      <input id="iskanje" type="search" placeholder="🔍 Išči vrh …">
+      <input id="iskanje" type="search" placeholder="Išči vrh …" aria-label="Išči vrh">
       <select id="filter-gorovje"><option value="">Vsa gorovja</option></select>
       <select id="filter-tezavnost">
         <option value="">Vse težavnosti</option>
@@ -30,7 +33,7 @@
       </select>
     </div>
     <p id="sporocilo" role="status"></p>
-    <div id="seznam-vrhov" class="mreza"></div>
+    <div id="seznam-vrhov" class="mreza vstop"></div>
   </main>
 
   <div id="noga"></div>

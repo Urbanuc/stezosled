@@ -1,4 +1,4 @@
-import { db, $, ime, esc, avatar, kdaj } from "./skupno.js";
+import { db, $, ime, esc, avatar, kdaj, IKONE } from "./skupno.js";
 import { collection, query, orderBy, limit, onSnapshot }
   from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 
@@ -21,7 +21,7 @@ onSnapshot(
         <div class="mini-vsebina">
           <p>${avatar(o.avtor)} <strong>${esc(ime(o.avtor))}</strong>
             <span class="majhno"> · ${kdaj(o.cas?.toDate ? o.cas.toDate() : null)}</span></p>
-          ${o.vrh ? `<span class="vrh-oznaka">⛰ ${esc(o.vrh)}</span>` : ""}
+          ${o.vrh ? `<span class="vrh-oznaka">${IKONE.goraMala} ${esc(o.vrh)}</span>` : ""}
           ${o.besedilo ? `<p class="mini-besedilo">${esc(o.besedilo)}</p>` : ""}
         </div>`;
       el.appendChild(kartica);

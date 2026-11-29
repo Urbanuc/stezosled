@@ -1,6 +1,6 @@
 // Stran Skupnost: objave, všečki, komentarji, filter po vrhu.
 import {
-  db, $, ime, esc, avatar, kdaj, pomanjsajSliko, onUporabnik, odpriPrijavo,
+  db, $, ime, esc, avatar, kdaj, pomanjsajSliko, onUporabnik, odpriPrijavo, IKONE,
 } from "./skupno.js";
 import * as skupno from "./skupno.js";
 import {
@@ -16,11 +16,8 @@ let filterVrh = "";
 const odprtiKomentarji = new Set();
 const odjavaKomentarjev = new Map();
 
-const IKONE = {
-  srce: '<svg viewBox="0 0 24 24" class="ikona"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
-  komentar: '<svg viewBox="0 0 24 24" class="ikona"><path d="M21.99 4c0-1.1-.89-2-1.99-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14l4 4-.01-18z"/></svg>',
-  smeti: '<svg viewBox="0 0 24 24" class="ikona"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>',
-};
+// Objave, ki so že bile prikazane: animiramo samo nove, ne ob vsakem všečku.
+const prikazane = new Set();
 
 function sporocilo(txt, napaka = false) {
   const el = $("sporocilo");
@@ -112,7 +109,7 @@ function izrisiStransko() {
   objave.forEach((o) => { if (o.vrh) stevec.set(o.vrh, (stevec.get(o.vrh) || 0) + 1); });
   const top = [...stevec.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
   $("vroci-vrhovi").innerHTML = top.length
-    ? top.map(([v, n]) => `<button class="cip ${v === filterVrh ? "aktiven" : ""}" data-vrh="${esc(v)}">⛰ ${esc(v)} <span>${n}</span></button>`).join("")
+    ? top.map(([v, n]) => `<button class="cip ${v === filterVrh ? "aktiven" : ""}" data-vrh="${esc(v)}">${IKONE.goraMala} ${esc(v)} <span>${n}</span></button>`).join("")
     : '<span class="majhno">Še ni označenih vrhov.</span>';
 }
 
@@ -141,7 +138,7 @@ function izrisiTok() {
   seznam.innerHTML = "";
   const prikaz = filterVrh ? objave.filter((o) => o.vrh === filterVrh) : objave;
   if (!prikaz.length) {
-    seznam.innerHTML = `<div class="prazno"><div>🏔️</div><h3>${filterVrh ? "Za ta vrh še ni objav" : "Še ni objav"}</h3><p class="majhno">Bodi prvi, ki bo delil svoj vzpon.</p></div>`;
+    seznam.innerHTML = `<div class="prazno"><div>${IKONE.gora}</div><h3>${filterVrh ? "Za ta vrh še ni objav" : "Še ni objav"}</h3><p class="majhno">Bodi prvi, ki bo delil svoj vzpon.</p></div>`;
     return;
   }
   const u = trenutni();
@@ -149,7 +146,8 @@ function izrisiTok() {
     const vsecek = u && o.vsecki.includes(u.uid);
     const moja = u && o.avtorId === u.uid;
     const el = document.createElement("article");
-    el.className = "objava";
+    el.className = prikazane.has(o.id) ? "objava" : "objava nova";
+    prikazane.add(o.id);
     el.dataset.id = o.id;
     el.innerHTML = `
       <header class="objava-glava">
@@ -158,13 +156,13 @@ function izrisiTok() {
           <strong>${esc(ime(o.avtor))}</strong>
           <span class="majhno">${kdaj(o.cas)}</span>
         </div>
-        ${o.vrh ? `<button class="vrh-oznaka" data-filter="${esc(o.vrh)}" title="Pokaži objave za ta vrh">⛰ ${esc(o.vrh)}</button>` : ""}
-        ${moja ? `<button class="ikona-gumb brisi" data-akcija="brisi" title="Izbriši">${IKONE.smeti}</button>` : ""}
+        ${o.vrh ? `<button class="vrh-oznaka" data-filter="${esc(o.vrh)}" title="Pokaži objave za ta vrh">${IKONE.goraMala} ${esc(o.vrh)}</button>` : ""}
+        ${moja ? `<button class="ikona-gumb brisi" data-akcija="brisi" title="Izbriši" aria-label="Izbriši">${IKONE.smeti}</button>` : ""}
       </header>
       ${o.besedilo ? `<p class="objava-besedilo">${esc(o.besedilo)}</p>` : ""}
       ${o.slikaUrl ? `<div class="slika-okvir"><img class="slika" src="${esc(o.slikaUrl)}" alt="" loading="lazy"><span class="srce-pop">${IKONE.srce}</span></div>` : ""}
       <div class="objava-akcije">
-        <button class="akcija vsecek ${vsecek ? "aktiven" : ""}" data-akcija="vsecek">${IKONE.srce}<span>${o.vsecki.length || ""}</span></button>
+        <button class="akcija vsecek ${vsecek ? "aktiven" : ""}" data-akcija="vsecek" aria-label="Všeček">${IKONE.srce}<span>${o.vsecki.length || ""}</span></button>
         <button class="akcija" data-akcija="komentarji">${IKONE.komentar}<span>Komentarji</span></button>
       </div>
       <div class="komentarji" hidden></div>`;

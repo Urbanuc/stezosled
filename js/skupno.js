@@ -68,6 +68,25 @@ export function prevediNapako(koda) {
   }[koda] || "Napaka: " + (koda || "neznana");
 }
 
+
+// ---------- Ikone (ena debelina črte za vse) ----------
+const svg = (d, razred = "ikona") => `<svg viewBox="0 0 24 24" class="${razred}" aria-hidden="true">${d}</svg>`;
+export const IKONE = {
+  gora: svg('<path d="M2.5 19.5 9 8.5l3.5 5.5 2.5-3.5 6.5 9z"/>'),
+  goraMala: svg('<path d="M2.5 19.5 9 8.5l3.5 5.5 2.5-3.5 6.5 9z"/>', "ikona mala"),
+  ljudje: svg('<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16.2 14.6c2.2 0 3.8 1.3 4.4 3.9"/>'),
+  roza: svg('<path d="M12 11.5c-3 0-5-2.6-5-6.5 2 0 3.6 1 5 2.6C13.4 6 15 5 17 5c0 3.9-2 6.5-5 6.5z"/><path d="M12 11.5V20"/><path d="M12 17c-2.4 0-4-1.2-4.6-3.2 2.4 0 3.9 1 4.6 3.2z"/>'),
+  zival: svg('<path d="M8.5 16.5c0-2.2 1.6-4 3.5-4s3.5 1.8 3.5 4c0 1.4-1.1 2.5-2.5 2.5-.4 0-.7-.1-1-.2-.3.1-.6.2-1 .2-1.4 0-2.5-1.1-2.5-2.5z"/><circle cx="6.8" cy="11.3" r="1.6"/><circle cx="9.8" cy="7.6" r="1.6"/><circle cx="14.2" cy="7.6" r="1.6"/><circle cx="17.2" cy="11.3" r="1.6"/>'),
+  naprej: svg('<path d="M5 12h14M13.5 6.5 19 12l-5.5 5.5"/>'),
+  kamera: svg('<path d="M4 8.5h3.2L8.8 6h6.4l1.6 2.5H20V19H4z"/><circle cx="12" cy="13.5" r="3.3"/>'),
+  slika: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17.5 5-4.5 4 3.5 3-2.5 4 3.5"/>'),
+  srce: svg('<path d="M12 20s-7.5-4.6-7.5-10.1A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/>'),
+  komentar: svg('<path d="M4.5 5.5h15v10.2H10.2L6.5 19v-3.3h-2z"/>'),
+  smeti: svg('<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5"/>'),
+  trend: svg('<path d="M3.5 17 9 11.5l3.5 3.5 8-8"/><path d="M15.5 7h5v5"/>'),
+};
+const ZNAK = '<span class="logo-znak"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18.5 9.3 8l3.4 5.4 2.3-3.2 6 8.3z" fill="white"/></svg></span>';
+
 // ---------- Stanje prijave ----------
 export let uporabnik = null;
 let pripravljen = false;
@@ -94,7 +113,7 @@ const tren = location.pathname.split("/").pop() || "index.html";
 $("glava").innerHTML = `
   <header class="vrh">
     <div class="vrh-notranji">
-      <a href="index.html" class="logo"><span>⛰</span> Stezosled</a>
+      <a href="index.html" class="logo">${ZNAK}Stezosled</a>
       <nav class="nav">
         ${strani.map(([url, ime_]) => `<a href="${url}" class="${url === tren ? "aktivna" : ""}">${ime_}</a>`).join("")}
       </nav>
@@ -122,9 +141,12 @@ $("glava").innerHTML = `
     </form>
   </dialog>`;
 if ($("noga")) {
-  $("noga").innerHTML = `<footer class="noga"><p>⛰ Stezosled · Skupnost ljubiteljev slovenskih gora · © 2026</p>
+  $("noga").innerHTML = `<footer class="noga"><p>${IKONE.goraMala} Stezosled · Skupnost ljubiteljev slovenskih gora · © 2026</p>
     <p class="majhno">Podatki o poteh so okvirni. Pred vzponom preveri razmere in vreme.</p></footer>`;
 }
+
+// Vstopna animacija samo ob prvem nalaganju, ne ob vsakem filtriranju.
+setTimeout(() => document.querySelectorAll(".vstop").forEach((el) => el.classList.remove("vstop")), 1500);
 
 $("gumb-prijava").addEventListener("click", odpriPrijavo);
 $("prijava-zapri").addEventListener("click", () => $("prijava-dialog").close());

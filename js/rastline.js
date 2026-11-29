@@ -5,7 +5,7 @@ import { rastline } from "./podatki.js";
 import { plantnetKljuc } from "./config.js";
 
 $("vodnik").innerHTML = rastline.map((r) => `
-  <article class="kartica">
+  <article class="kartica vodnik-kartica">
     <h3>${esc(r.ime)}</h3>
     <p class="majhno"><em>${esc(r.latinsko)}</em></p>
     <p>${esc(r.opis)}</p>

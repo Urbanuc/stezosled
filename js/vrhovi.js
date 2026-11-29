@@ -36,13 +36,15 @@ function izrisi() {
     const k = document.createElement("article");
     k.className = "kartica vrh-kartica";
     k.innerHTML = `
-      <div class="vrh-visina">${v.visina} m</div>
+      <div class="vrh-glava">
+        <div class="vrh-visina">${v.visina}<small>m</small></div>
+        <span class="oznaka ${v.tezavnost.replace(/ /g, "-")}">${esc(v.tezavnost)}</span>
+      </div>
       <h3>${esc(v.ime)}</h3>
       <p class="majhno">${esc(v.gorovje)}</p>
-      <p><span class="oznaka ${v.tezavnost.replace(/ /g, "-")}">${esc(v.tezavnost)}</span></p>
       <p>${esc(v.opis)}</p>
       <div class="vrh-noga">
-        <button class="gumb ${bil(v.id) ? "" : "gumb-svetel"}" data-vrh="${v.id}">${bil(v.id) ? "✔ Bil sem tu" : "Bil sem tu"}</button>
+        <button class="gumb ${bil(v.id) ? "" : "gumb-zelen-svetel"}" data-vrh="${v.id}">${bil(v.id) ? "✓ Bil sem tu" : "Bil sem tu"}</button>
         <span class="majhno">${stevilo(v.id)} ${stevilo(v.id) === 1 ? "obiskovalec" : "obiskovalcev"}</span>
       </div>`;
     el.appendChild(k);
