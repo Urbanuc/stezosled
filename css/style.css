@@ -339,3 +339,17 @@ dialog h2 { margin-bottom: -0.4rem; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- Živali: kartice s fotografijami ---------- */
+.filter-zivali { grid-template-columns: 2fr 1fr; }
+.zivali-mreza { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.zival-kartica { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.zival-slika { aspect-ratio: 4 / 3; background: var(--zelena-svetla); overflow: hidden; }
+.zival-slika img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.5s var(--ven); }
+.zival-kartica:hover .zival-slika img { transform: scale(1.04); }
+.zival-slika.brez-slike img { display: none; }
+.zival-vsebina { padding: 1rem 1.2rem 1.1rem; display: flex; flex-direction: column; gap: 0.15rem; flex: 1; }
+.zival-vsebina .vir { margin-top: auto; padding-top: 0.6rem; font-size: 0.8rem; color: var(--siva); }
+.skupina-oznaka { align-self: flex-start; font-size: 0.75rem; font-weight: 600; padding: 0.1rem 0.65rem; border-radius: 999px; background: var(--zelena-svetla); color: var(--zelena-temna); margin-bottom: 0.35rem; }
+.viri { margin-top: 1.5rem; }
+@media (max-width: 760px) { .filter-zivali { grid-template-columns: 1fr; } .filter-zivali input { grid-column: auto; } }
