@@ -1,15 +1,18 @@
-// Stran Skupnost: objave, všečki, komentarji, filter po vrhu.
+// Stran Skupnost: objave, všečki, komentarji, filter po vrhu, prijave in brisanje.
 import {
-  db, $, ime, esc, avatar, kdaj, pomanjsajSliko, onUporabnik, odpriPrijavo, IKONE,
+  db, auth, $, esc, avatar, kdaj, pripraviSliko, onUporabnik, odpriPrijavo, potrebujeProfil, jePreverjen,
+  prevediNapako, opisNapake, potrdi, prijaviVsebino, izbrisiObjavo, sklanjaj, IKONE,
 } from "./skupno.js";
 import * as skupno from "./skupno.js";
 import {
   collection, addDoc, deleteDoc, updateDoc, doc, query, orderBy, onSnapshot,
   serverTimestamp, arrayUnion, arrayRemove,
 } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
+import { sendEmailVerification } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
 import { vrhovi } from "./podatki.js";
 
 const trenutni = () => skupno.uporabnik;
+const mojProfil = () => skupno.profil;
 let objave = [];
 let nalozeno = false;
 let filterVrh = "";
@@ -34,10 +37,13 @@ vrhovi.forEach((v) => {
 $("poziv-gumb").addEventListener("click", odpriPrijavo);
 
 const besedilo = $("objava-besedilo");
+const posodobiStevec = () => { $("objava-stevec").textContent = `${besedilo.value.length} / 2000`; };
 besedilo.addEventListener("input", () => {
   besedilo.style.height = "auto";
   besedilo.style.height = Math.min(besedilo.scrollHeight, 220) + "px";
+  posodobiStevec();
 });
+posodobiStevec();
 
 $("objava-slika").addEventListener("change", (e) => {
   const f = e.target.files[0];
@@ -51,35 +57,84 @@ $("odstrani-sliko").addEventListener("click", () => {
   $("predogled-okvir").hidden = true;
 });
 
-onUporabnik((u) => {
-  $("nova-objava").hidden = !u;
+// ---------- Potrditev e-pošte ----------
+function posodobiPisalnik() {
+  const u = trenutni();
+  const preverjen = jePreverjen(u);
   $("poziv-prijava").hidden = !!u;
-  if (u) $("pisalnik-avatar").innerHTML = avatar(u.email, "velik");
+  $("potrditev-pasica").hidden = !u || preverjen;
+  $("nova-objava").hidden = !u || !preverjen;
+  if (u) $("pisalnik-avatar").innerHTML = avatar(mojProfil()?.vzdevek, u.uid, "velik");
+}
+
+$("potrditev-znova").addEventListener("click", async () => {
+  const u = trenutni();
+  if (!u) return;
+  const gumb = $("potrditev-znova");
+  gumb.disabled = true;
+  try {
+    await sendEmailVerification(u);
+    $("potrditev-sporocilo").textContent = "Povezavo smo poslali znova. Preveri tudi mapo z neželeno pošto.";
+  } catch (err) {
+    $("potrditev-sporocilo").textContent = prevediNapako(err.code);
+  }
+  setTimeout(() => { gumb.disabled = false; }, 60000);
+});
+$("potrditev-preveri").addEventListener("click", async () => {
+  const u = auth.currentUser;
+  if (!u) return;
+  try {
+    await u.reload();
+    await u.getIdToken(true); // nujno: sicer pravila baze še vedno vidijo staro stanje
+  } catch (err) {
+    $("potrditev-sporocilo").textContent = prevediNapako(err.code);
+    return;
+  }
+  if (jePreverjen(auth.currentUser)) {
+    $("potrditev-sporocilo").textContent = "";
+    posodobiPisalnik();
+    izrisiTok();
+  } else {
+    $("potrditev-sporocilo").textContent = "E-pošta še ni potrjena. Klikni povezavo v sporočilu in poskusi znova.";
+  }
+});
+
+onUporabnik(() => {
+  posodobiPisalnik();
   izrisiTok();
 });
 
 $("obrazec-objava").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (!potrebujeProfil()) return;
   const u = trenutni();
-  if (!u) return;
+  if (!jePreverjen(u)) return sporocilo("Za objavljanje najprej potrdi e-pošto.", true);
   const datoteka = $("objava-slika").files[0];
   const tekst = besedilo.value.trim();
-  const vrh = $("objava-vrh").value.trim();
+  const vrh = $("objava-vrh").value.trim().slice(0, 60);
   if (!datoteka && !tekst) return sporocilo("Dodaj sliko ali besedilo.", true);
+  if (tekst.length > 2000) return sporocilo("Besedilo je predolgo (največ 2000 znakov).", true);
   const gumb = e.target.querySelector(".gumb-objavi");
   gumb.disabled = true;
   gumb.textContent = "Objavljam …";
   sporocilo("");
   try {
-    const slikaUrl = datoteka ? await pomanjsajSliko(datoteka) : null;
+    const slikaUrl = datoteka ? await pripraviSliko(datoteka) : null;
     await addDoc(collection(db, "objave"), {
-      avtor: u.email, avtorId: u.uid, besedilo: tekst, vrh, slikaUrl, vsecki: [], cas: serverTimestamp(),
+      avtorId: u.uid,
+      vzdevek: mojProfil().vzdevek,
+      besedilo: tekst,
+      vrh,
+      slikaUrl,
+      vsecki: [],
+      cas: serverTimestamp(),
     });
     e.target.reset();
     besedilo.style.height = "auto";
+    posodobiStevec();
     $("predogled-okvir").hidden = true;
   } catch (err) {
-    sporocilo("Objava ni uspela: " + err.message, true);
+    sporocilo("Objava ni uspela. " + opisNapake(err), true);
   } finally {
     gumb.disabled = false;
     gumb.textContent = "Objavi";
@@ -97,19 +152,23 @@ onSnapshot(
     nalozeno = true;
     izrisiTok();
   },
-  (err) => { nalozeno = true; sporocilo("Objav ni mogoče naložiti: " + err.message, true); izrisiTok(); },
+  (err) => { nalozeno = true; sporocilo("Objav ni mogoče naložiti. " + prevediNapako(err.code), true); izrisiTok(); },
 );
 
 // ---------- Stranski stolpec ----------
 function izrisiStransko() {
-  $("stat-objave").textContent = objave.length;
-  $("stat-avtorji").textContent = new Set(objave.map((o) => o.avtorId)).size;
+  const n = objave.length;
+  const a = new Set(objave.map((o) => o.avtorId)).size;
+  $("stat-objave").textContent = n;
+  $("stat-objave-oznaka").textContent = sklanjaj(n, ["objava", "objavi", "objave", "objav"]);
+  $("stat-avtorji").textContent = a;
+  $("stat-avtorji-oznaka").textContent = sklanjaj(a, ["planinec", "planinca", "planinci", "planincev"]);
 
   const stevec = new Map();
   objave.forEach((o) => { if (o.vrh) stevec.set(o.vrh, (stevec.get(o.vrh) || 0) + 1); });
-  const top = [...stevec.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const top = [...stevec.entries()].sort((x, y) => y[1] - x[1]).slice(0, 6);
   $("vroci-vrhovi").innerHTML = top.length
-    ? top.map(([v, n]) => `<button class="cip ${v === filterVrh ? "aktiven" : ""}" data-vrh="${esc(v)}">${IKONE.goraMala} ${esc(v)} <span>${n}</span></button>`).join("")
+    ? top.map(([v, k]) => `<button class="cip ${v === filterVrh ? "aktiven" : ""}" data-vrh="${esc(v)}">${IKONE.goraMala} ${esc(v)} <span>${k}</span></button>`).join("")
     : '<span class="majhno">Še ni označenih vrhov.</span>';
 }
 
@@ -125,6 +184,8 @@ $("vroci-vrhovi").addEventListener("click", (e) => {
 $("filter-ponastavi").addEventListener("click", () => nastaviFilter(""));
 
 // ---------- Tok ----------
+const imeAvtorja = (o) => o.vzdevek || "Planinec";
+
 function izrisiTok() {
   odjavaKomentarjev.forEach((f) => f());
   odjavaKomentarjev.clear();
@@ -145,19 +206,21 @@ function izrisiTok() {
   prikaz.forEach((o) => {
     const vsecek = u && o.vsecki.includes(u.uid);
     const moja = u && o.avtorId === u.uid;
+    const lahkoBrise = moja || skupno.jeSkrbnik;
     const el = document.createElement("article");
     el.className = prikazane.has(o.id) ? "objava" : "objava nova";
     prikazane.add(o.id);
     el.dataset.id = o.id;
     el.innerHTML = `
       <header class="objava-glava">
-        ${avatar(o.avtor, "velik")}
+        ${avatar(o.vzdevek, o.avtorId, "velik")}
         <div class="kdo">
-          <strong>${esc(ime(o.avtor))}</strong>
+          <strong>${esc(imeAvtorja(o))}</strong>
           <span class="majhno">${kdaj(o.cas)}</span>
         </div>
         ${o.vrh ? `<button class="vrh-oznaka" data-filter="${esc(o.vrh)}" title="Pokaži objave za ta vrh">${IKONE.goraMala} ${esc(o.vrh)}</button>` : ""}
-        ${moja ? `<button class="ikona-gumb brisi" data-akcija="brisi" title="Izbriši" aria-label="Izbriši">${IKONE.smeti}</button>` : ""}
+        ${!moja ? `<button class="ikona-gumb prijavi" data-akcija="prijavi" title="Prijavi" aria-label="Prijavi objavo">${IKONE.zastavica}</button>` : ""}
+        ${lahkoBrise ? `<button class="ikona-gumb brisi" data-akcija="brisi" title="Izbriši" aria-label="Izbriši objavo">${IKONE.smeti}</button>` : ""}
       </header>
       ${o.besedilo ? `<p class="objava-besedilo">${esc(o.besedilo)}</p>` : ""}
       ${o.slikaUrl ? `<div class="slika-okvir"><img class="slika" src="${esc(o.slikaUrl)}" alt="" loading="lazy"><span class="srce-pop">${IKONE.srce}</span></div>` : ""}
@@ -172,19 +235,20 @@ function izrisiTok() {
 }
 
 function preklopiVsecek(id, el) {
+  if (!potrebujeProfil()) return;
   const u = trenutni();
-  if (!u) return odpriPrijavo();
   const o = objave.find((x) => x.id === id);
+  if (!o) return;
   const ze = o.vsecki.includes(u.uid);
   if (!ze) {
     el?.querySelector(".srce-pop")?.classList.add("zaigraj");
     setTimeout(() => el?.querySelector(".srce-pop")?.classList.remove("zaigraj"), 800);
   }
   updateDoc(doc(db, "objave", id), { vsecki: ze ? arrayRemove(u.uid) : arrayUnion(u.uid) })
-    .catch((err) => sporocilo("Napaka: " + err.message, true));
+    .catch((err) => sporocilo(prevediNapako(err.code), true));
 }
 
-$("seznam-objav").addEventListener("click", (e) => {
+$("seznam-objav").addEventListener("click", async (e) => {
   const filter = e.target.closest("[data-filter]");
   if (filter) return nastaviFilter(filter.dataset.filter);
 
@@ -206,9 +270,14 @@ $("seznam-objav").addEventListener("click", (e) => {
       odjavaKomentarjev.delete(id);
       polje.hidden = true;
     }
+  } else if (akcija === "prijavi") {
+    prijaviVsebino(id);
   } else if (akcija === "brisi") {
-    if (confirm("Izbrišem to objavo?")) {
-      deleteDoc(doc(db, "objave", id)).catch((err) => sporocilo("Brisanje ni uspelo: " + err.message, true));
+    if (!(await potrdi("Objava in vsi njeni komentarji bodo izbrisani.", { naslov: "Izbrišem objavo?" }))) return;
+    try {
+      await izbrisiObjavo(id);
+    } catch (err) {
+      sporocilo("Brisanje ni uspelo. " + prevediNapako(err.code), true);
     }
   }
 });
@@ -220,19 +289,22 @@ $("seznam-objav").addEventListener("dblclick", (e) => {
   const el = slika.closest(".objava");
   const u = trenutni();
   const o = objave.find((x) => x.id === el.dataset.id);
-  if (u && o && !o.vsecki.includes(u.uid)) preklopiVsecek(el.dataset.id, el);
-  else if (!u) odpriPrijavo();
+  if (!u || !skupno.profil) return potrebujeProfil();
+  if (o && !o.vsecki.includes(u.uid)) preklopiVsecek(el.dataset.id, el);
 });
 
 // ---------- Komentarji ----------
 function odpriKomentarje(el, id) {
   const u = trenutni();
+  const objava = objave.find((x) => x.id === id);
   const polje = el.querySelector(".komentarji");
   polje.hidden = false;
-  polje.innerHTML = `<div class="seznam-komentarjev"></div>
-    ${u
-      ? `<form class="komentar-obrazec">${avatar(u.email)}<input type="text" placeholder="Napiši komentar …" maxlength="500" required><button class="gumb">Pošlji</button></form>`
-      : '<p class="majhno">Za komentiranje se prijavi.</p>'}`;
+  let obrazec = '<p class="majhno">Za komentiranje se prijavi.</p>';
+  if (u && !jePreverjen(u)) obrazec = '<p class="majhno">Za komentiranje najprej potrdi e-pošto.</p>';
+  else if (u) {
+    obrazec = `<form class="komentar-obrazec">${avatar(mojProfil()?.vzdevek, u.uid)}<input type="text" placeholder="Napiši komentar …" maxlength="500" required aria-label="Komentar"><button class="gumb">Pošlji</button></form>`;
+  }
+  polje.innerHTML = `<div class="seznam-komentarjev"></div>${obrazec}`;
   const seznam = polje.querySelector(".seznam-komentarjev");
 
   odjavaKomentarjev.get(id)?.();
@@ -240,31 +312,58 @@ function odpriKomentarje(el, id) {
     query(collection(db, "objave", id, "komentarji"), orderBy("cas", "asc")),
     (snap) => {
       seznam.innerHTML = snap.empty ? '<p class="majhno">Še ni komentarjev.</p>' : "";
+      const jaz = trenutni();
       snap.forEach((d) => {
         const k = d.data();
+        const moj = jaz && k.avtorId === jaz.uid;
+        const lahkoBrise = jaz && (moj || objava?.avtorId === jaz.uid || skupno.jeSkrbnik);
         const kel = document.createElement("div");
         kel.className = "komentar";
-        kel.innerHTML = `${avatar(k.avtor)}<div class="komentar-telo"><strong>${esc(ime(k.avtor))}</strong>
-          <span class="majhno"> · ${kdaj(k.cas?.toDate ? k.cas.toDate() : null)}</span><p>${esc(k.besedilo)}</p></div>`;
+        kel.dataset.komentar = d.id;
+        kel.innerHTML = `${avatar(k.vzdevek, k.avtorId)}<div class="komentar-telo">
+          <div class="komentar-vrstica"><strong>${esc(k.vzdevek || "Planinec")}</strong>
+            <span class="majhno"> · ${kdaj(k.cas?.toDate ? k.cas.toDate() : null)}</span>
+            <span class="komentar-gumbi">
+              ${!moj ? `<button class="ikona-gumb mala prijavi" data-kakcija="prijavi" title="Prijavi" aria-label="Prijavi komentar">${IKONE.zastavicaMala}</button>` : ""}
+              ${lahkoBrise ? `<button class="ikona-gumb mala brisi" data-kakcija="brisi" title="Izbriši" aria-label="Izbriši komentar">${IKONE.smetiMala}</button>` : ""}
+            </span>
+          </div>
+          <p>${esc(k.besedilo)}</p></div>`;
         seznam.appendChild(kel);
       });
     },
+    (err) => { seznam.innerHTML = `<p class="majhno">${esc(prevediNapako(err.code))}</p>`; },
   ));
 
-  const obrazec = polje.querySelector("form");
-  if (obrazec) {
-    obrazec.addEventListener("submit", async (e) => {
+  seznam.addEventListener("click", async (e) => {
+    const g = e.target.closest("button[data-kakcija]");
+    if (!g) return;
+    const kid = g.closest("[data-komentar]").dataset.komentar;
+    if (g.dataset.kakcija === "prijavi") return prijaviVsebino(id, kid);
+    if (!(await potrdi("Komentar bo izbrisan.", { naslov: "Izbrišem komentar?" }))) return;
+    try {
+      await deleteDoc(doc(db, "objave", id, "komentarji", kid));
+    } catch (err) {
+      sporocilo("Brisanje ni uspelo. " + prevediNapako(err.code), true);
+    }
+  });
+
+  const forma = polje.querySelector("form");
+  if (forma) {
+    forma.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const input = obrazec.querySelector("input");
-      const tekst = input.value.trim();
+      if (!potrebujeProfil()) return;
+      const jaz = trenutni();
+      const input = forma.querySelector("input");
+      const tekst = input.value.trim().slice(0, 500);
       if (!tekst) return;
-      input.value = "";
       try {
         await addDoc(collection(db, "objave", id, "komentarji"), {
-          avtor: u.email, avtorId: u.uid, besedilo: tekst, cas: serverTimestamp(),
+          avtorId: jaz.uid, vzdevek: mojProfil().vzdevek, besedilo: tekst, cas: serverTimestamp(),
         });
+        input.value = "";
       } catch (err) {
-        sporocilo("Komentar ni uspel: " + err.message, true);
+        sporocilo("Komentar ni uspel. " + prevediNapako(err.code), true);
       }
     });
   }
