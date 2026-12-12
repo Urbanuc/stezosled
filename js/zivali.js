@@ -1,5 +1,5 @@
 import "./skupno.js";
-import { $, esc } from "./skupno.js";
+import { $, esc, sklanjaj } from "./skupno.js";
 import { zivali } from "./podatki.js";
 
 [...new Set(zivali.map((z) => z.skupina))].forEach((s) => {
@@ -17,7 +17,7 @@ function izrisi() {
     .filter((z) => !skupina || z.skupina === skupina)
     .filter((z) => !iskanje || norm(z.ime).includes(iskanje) || norm(z.latinsko).includes(iskanje) || norm(z.opis).includes(iskanje));
 
-  $("stevec").textContent = seznam.length === zivali.length ? `${zivali.length} živali` : `${seznam.length} od ${zivali.length} živali`;
+  $("stevec").textContent = seznam.length === zivali.length ? `${zivali.length} ${sklanjaj(zivali.length, ["žival", "živali", "živali", "živali"])}` : `${seznam.length} od ${zivali.length} živali`;
   $("vodnik").innerHTML = seznam.length
     ? seznam.map((z) => `
       <article class="kartica vodnik-kartica zival-kartica">

@@ -294,7 +294,7 @@ button.vrh-oznaka:hover { background: var(--zelena-svetla-2); }
 .oznaka { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; font-weight: 600; color: var(--siva); white-space: nowrap; }
 .oznaka::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .oznaka.lahka { color: oklch(52% 0.12 150); }
-.oznaka.srednje-zahtevna { color: oklch(60% 0.13 80); }
+.oznaka.dopolni { color: var(--siva); }
 .oznaka.zahtevna { color: oklch(58% 0.15 52); }
 .oznaka.zelo-zahtevna { color: oklch(53% 0.18 27); }
 
@@ -356,3 +356,56 @@ dialog h2 { margin-bottom: -0.4rem; }
 
 /* Rože: širši vodnik, prepoznava ostane ožja */
 .prepoznava { max-width: 760px; }
+
+/* ---------- Faza 1: uporabniški meni, okna, prijave, potrditev ---------- */
+[hidden] { display: none !important; }
+.nav { -webkit-mask-image: none; mask-image: none; }
+.nav.se-desno { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+.nav.se-levo { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 24px); mask-image: linear-gradient(90deg, transparent 0, #000 24px); }
+.nav.se-levo.se-desno { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 36px), transparent); }
+
+.uporabnik-okvir { position: relative; }
+.uporabnik-gumb { display: inline-flex; align-items: center; gap: 0.5rem; background: none; border: 1px solid transparent; border-radius: 999px; padding: 0.2rem 0.7rem 0.2rem 0.2rem; font: inherit; color: var(--crnilo); cursor: pointer; }
+.uporabnik-gumb:hover, .uporabnik-gumb[aria-expanded="true"] { background: var(--rob); }
+.uporabnik-meni { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 180px; background: var(--povrsina); border: 1px solid var(--rob-mocan); border-radius: 14px; padding: 0.35rem; box-shadow: var(--senca-dvig); display: grid; }
+.uporabnik-meni button { text-align: left; background: none; border: none; font: inherit; padding: 0.6rem 0.8rem; border-radius: 10px; cursor: pointer; color: var(--crnilo); }
+.uporabnik-meni button:hover { background: var(--povrsina-2); }
+.uporabnik-meni .nevarno, .nevarno { color: var(--rdeca); }
+.gumb-nevarno { background: var(--rdeca); }
+.gumb-nevarno:hover { background: oklch(50% 0.19 27); }
+.povezava-gumb.levo { justify-self: start; padding: 0; font-size: 0.9rem; }
+.opozorilo-mala { font-size: 0.88rem; color: oklch(45% 0.12 60); background: oklch(96% 0.04 85); border-radius: 10px; padding: 0.5rem 0.7rem; }
+.razlogi { display: grid; gap: 0.35rem; }
+.razlogi label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+dialog textarea, dialog input[type=text] { width: 100%; }
+
+.obvestilo { position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); z-index: 50; max-width: min(92vw, 520px); background: var(--crnilo); color: var(--povrsina); padding: 0.75rem 1.1rem; border-radius: 14px; box-shadow: var(--senca-dvig); font-size: 0.95rem; text-align: center; }
+
+.pasica-potrditev { background: oklch(96% 0.04 85); border-color: oklch(85% 0.08 85); }
+.pasica-potrditev h2 { font-size: 1.1rem; margin-bottom: 0.3rem; }
+.pasica-potrditev .gumbi { margin-top: 0.8rem; }
+.stevec-znakov { text-align: right; font-size: 0.8rem; color: var(--siva); margin: 0.1rem 0 0.3rem; }
+
+.komentar-vrstica { display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
+.komentar-gumbi { margin-left: auto; display: inline-flex; gap: 0.1rem; }
+.ikona-gumb.mala { padding: 0.2rem; }
+.ikona-gumb.prijavi { color: var(--siva); }
+
+.noga-povezave { margin: 0.4rem 0; }
+.noga-povezave a { color: inherit; }
+
+/* Besedilne strani (zasebnost, o projektu, varnost) */
+.besedilo-stran { max-width: 760px; }
+.besedilo-stran h2 { margin: 1.6rem 0 0.5rem; font-size: 1.35rem; }
+.besedilo-stran p, .besedilo-stran li { line-height: 1.65; }
+.besedilo-stran ul { padding-left: 1.2rem; display: grid; gap: 0.3rem; }
+.dopolni-oznaka { background: oklch(96% 0.06 85); padding: 0 0.35rem; border-radius: 6px; }
+
+/* Skrbnik */
+.prijava-kartica { display: grid; gap: 0.5rem; }
+.prijava-kartica img { max-width: 220px; border-radius: 10px; }
+.prijava-vsebina { background: var(--povrsina-2); border-radius: 12px; padding: 0.7rem 0.9rem; white-space: pre-wrap; word-break: break-word; }
+
+@media (max-width: 760px) {
+  #uporabnik-ime { max-width: 6.5rem; }
+}

@@ -1,6 +1,6 @@
 // Stran Rože: prepoznava rastlin (Pl@ntNet) s slovenskimi imeni in vodnik.
 import "./skupno.js";
-import { $, esc, pomanjsajSliko } from "./skupno.js";
+import { $, esc, pomanjsajSliko, sklanjaj, nasaNapaka } from "./skupno.js";
 import { rastline } from "./podatki.js";
 import { plantnetKljuc } from "./config.js";
 
@@ -18,7 +18,7 @@ function izrisiVodnik() {
   const seznam = rastline
     .filter((r) => !skupina || r.skupina === skupina)
     .filter((r) => !iskanje || norm(r.ime).includes(iskanje) || norm(r.latinsko).includes(iskanje) || norm(r.opis).includes(iskanje));
-  $("stevec").textContent = seznam.length === rastline.length ? `${rastline.length} rastlin` : `${seznam.length} od ${rastline.length} rastlin`;
+  $("stevec").textContent = seznam.length === rastline.length ? `${rastline.length} ${sklanjaj(rastline.length, ["rastlina", "rastlini", "rastline", "rastlin"])}` : `${seznam.length} od ${rastline.length} rastlin`;
   $("vodnik").innerHTML = seznam.length
     ? seznam.map((r) => `
       <article class="kartica vodnik-kartica zival-kartica">
@@ -62,9 +62,9 @@ async function pozoviPlantNet(blob) {
     if (odgovor.status === 403 || odgovor.status === 429) break;
   }
   const status = zadnji?.status;
-  if (status === 403) throw new Error("Pl@ntNet ne dovoli te domene: v nastavitvah ključa na my.plantnet.org dodaj https://urbanuc.github.io med dovoljene domene.");
-  if (status === 429) throw new Error("Presežena dnevna omejitev prepoznav, poskusi jutri.");
-  throw new Error("Rastline ni bilo mogoče prepoznati.");
+  if (status === 403) throw nasaNapaka("Pl@ntNet ne dovoli te domene: v nastavitvah ključa na my.plantnet.org dodaj https://urbanuc.github.io med dovoljene domene.");
+  if (status === 429) throw nasaNapaka("Presežena dnevna omejitev prepoznav, poskusi jutri.");
+  throw nasaNapaka("Rastline ni bilo mogoče prepoznati.");
 }
 
 // ---------- Slovenska imena (Wikidata) ----------
@@ -139,7 +139,7 @@ async function prepoznaj(datoteka) {
       <p class="majhno"><a href="https://sl.wikipedia.org/w/index.php?search=${encodeURIComponent(ime)}" target="_blank" rel="noopener">več o tej rastlini</a></p>`;
   } catch (err) {
     stanje.className = "napaka";
-    stanje.textContent = err.message;
+    stanje.textContent = err.slovensko ? err.message : "Prepoznava ni uspela. Preveri povezavo z internetom in poskusi znova.";
   }
 }
 

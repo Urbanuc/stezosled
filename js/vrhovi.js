@@ -1,11 +1,21 @@
 // Stran Vrhovi: iskanje, filtri in »bil sem tu«.
 import * as skupno from "./skupno.js";
-import { db, $, esc, onUporabnik, odpriPrijavo } from "./skupno.js";
+import { db, $, esc, onUporabnik, odpriPrijavo, prevediNapako } from "./skupno.js";
 import { collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 import { vrhovi } from "./podatki.js";
 
 let obiski = []; // {uid, vrh}
+
+function obiskovalci(n) {
+  const m = n % 100;
+  if (m === 1) return "obiskovalec";
+  if (m === 2) return "obiskovalca";
+  if (m === 3 || m === 4) return "obiskovalci";
+  return "obiskovalcev";
+}
+// Razred za barvo oznake; neznana težavnost (⚠ DOPOLNI) dobi nevtralno barvo.
+const razredTezavnosti = (t) => ({ "lahka": "lahka", "zahtevna": "zahtevna", "zelo zahtevna": "zelo-zahtevna" }[t] || "dopolni");
 const stevilo = (id) => obiski.filter((o) => o.vrh === id).length;
 const bil = (id) => skupno.uporabnik && obiski.some((o) => o.vrh === id && o.uid === skupno.uporabnik.uid);
 
@@ -38,14 +48,14 @@ function izrisi() {
     k.innerHTML = `
       <div class="vrh-glava">
         <div class="vrh-visina">${v.visina}<small>m</small></div>
-        <span class="oznaka ${v.tezavnost.replace(/ /g, "-")}">${esc(v.tezavnost)}</span>
+        <span class="oznaka ${razredTezavnosti(v.tezavnost)}">${esc(v.tezavnost)}</span>
       </div>
       <h3>${esc(v.ime)}</h3>
       <p class="majhno">${esc(v.gorovje)}</p>
       <p>${esc(v.opis)}</p>
       <div class="vrh-noga">
         <button class="gumb ${bil(v.id) ? "" : "gumb-zelen-svetel"}" data-vrh="${v.id}">${bil(v.id) ? "✓ Bil sem tu" : "Bil sem tu"}</button>
-        <span class="majhno">${stevilo(v.id)} ${stevilo(v.id) === 1 ? "obiskovalec" : "obiskovalcev"}</span>
+        <span class="majhno">${stevilo(v.id)} ${obiskovalci(stevilo(v.id))}</span>
       </div>`;
     el.appendChild(k);
   });
@@ -65,7 +75,7 @@ $("seznam-vrhov").addEventListener("click", async (e) => {
     if (bil(id)) await deleteDoc(ref);
     else await setDoc(ref, { uid: u.uid, vrh: id, cas: serverTimestamp() });
   } catch (err) {
-    $("sporocilo").textContent = "Napaka: " + err.message;
+    $("sporocilo").textContent = prevediNapako(err.code);
     $("sporocilo").className = "napaka";
   }
 });
