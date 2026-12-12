@@ -22,7 +22,7 @@ function izrisi() {
     ? seznam.map((z) => `
       <article class="kartica vodnik-kartica zival-kartica">
         <div class="zival-slika">
-          <img src="${esc(z.slika)}" alt="${esc(z.ime)}" loading="lazy" decoding="async">
+          <img src="${esc(z.slika)}" alt="${esc(z.ime)}" loading="lazy" decoding="async"${z.poz ? ` style="object-position:${esc(z.poz)}"` : ""}>
         </div>
         <div class="zival-vsebina">
           <span class="skupina-oznaka">${esc(z.skupina)}</span>
