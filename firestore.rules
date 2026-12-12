@@ -1,30 +1,140 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ---------- Pomožne funkcije ----------
+    function prijavljen() { return request.auth != null; }
+    function jaz() { return request.auth.uid; }
+    function preverjen() {
+      return prijavljen() && (
+        request.auth.token.email_verified == true ||
+        request.auth.token.firebase.sign_in_provider == 'google.com'
+      );
+    }
+    function skrbnik() {
+      return prijavljen() &&
+        exists(/databases/$(database)/documents/skrbniki/$(request.auth.uid));
+    }
+    function mojVzdevek() {
+      return get(/databases/$(database)/documents/uporabniki/$(request.auth.uid)).data.vzdevek;
+    }
+    function niz(s, najvec) { return s is string && s.size() <= najvec; }
+
+    // ---------- Uporabniki in vzdevki ----------
+    match /uporabniki/{uid} {
+      allow read: if true;
+      allow create: if prijavljen() && uid == jaz()
+        && request.resource.data.keys().hasOnly(['vzdevek', 'ustvarjeno'])
+        && request.resource.data.vzdevek is string
+        && request.resource.data.vzdevek.matches('^[A-Za-z0-9ČŠŽčšžĆćĐđ_.-]{3,20}$')
+        && request.resource.data.ustvarjeno == request.time
+        && getAfter(/databases/$(database)/documents/vzdevki/$(request.resource.data.vzdevek.lower())).data.uid == jaz();
+      allow update: if false;
+      allow delete: if prijavljen() && uid == jaz();
+    }
+
+    match /vzdevki/{v} {
+      allow read: if true;
+      // Ker ni pravila "update", obstoječega vzdevka nihče ne more prevzeti.
+      allow create: if prijavljen()
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == jaz()
+        && v == getAfter(/databases/$(database)/documents/uporabniki/$(jaz())).data.vzdevek.lower();
+      allow delete: if prijavljen() && resource.data.uid == jaz();
+    }
+
+    // ---------- Objave ----------
+    function veljavnaSlika(s) {
+      return s == null || (
+        s is string && s.size() < 900000 &&
+        s.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]*$')
+      );
+    }
+    function spremembaVseckov() {
+      let novo = request.resource.data.vsecki;
+      let staro = resource.data.vsecki;
+      return novo is list
+        && novo.size() == novo.toSet().size()
+        && (
+          (novo.toSet().difference(staro.toSet()) == [jaz()].toSet()
+            && staro.toSet().difference(novo.toSet()).size() == 0)
+          ||
+          (staro.toSet().difference(novo.toSet()) == [jaz()].toSet()
+            && novo.toSet().difference(staro.toSet()).size() == 0)
+        );
+    }
+
     match /objave/{id} {
       allow read: if true;
-      allow create: if request.auth != null && request.resource.data.avtorId == request.auth.uid;
-      // Avtor lahko ureja objavo, vsak prijavljen uporabnik pa lahko spremeni le polje "vsecki".
-      allow update: if request.auth != null && (
-        resource.data.avtorId == request.auth.uid ||
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vsecki'])
-      );
-      allow delete: if request.auth != null && resource.data.avtorId == request.auth.uid;
+      allow create: if preverjen()
+        && request.resource.data.keys().hasOnly(['avtorId', 'vzdevek', 'besedilo', 'vrh', 'slikaUrl', 'vsecki', 'cas'])
+        && request.resource.data.avtorId == jaz()
+        && request.resource.data.vzdevek == mojVzdevek()
+        && niz(request.resource.data.besedilo, 2000)
+        && niz(request.resource.data.vrh, 60)
+        && veljavnaSlika(request.resource.data.slikaUrl)
+        && (request.resource.data.besedilo.size() > 0 || request.resource.data.slikaUrl != null)
+        && request.resource.data.vsecki == []
+        && request.resource.data.cas == request.time;
+      // Spreminjati se sme samo seznam všečkov, in to samo za svoj uid.
+      allow update: if prijavljen()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vsecki'])
+        && spremembaVseckov();
+      allow delete: if prijavljen() && (resource.data.avtorId == jaz() || skrbnik());
 
       match /komentarji/{k} {
         allow read: if true;
-        allow create: if request.auth != null && request.resource.data.avtorId == request.auth.uid;
-        allow delete: if request.auth != null && resource.data.avtorId == request.auth.uid;
+        allow create: if preverjen()
+          && request.resource.data.keys().hasOnly(['avtorId', 'vzdevek', 'besedilo', 'cas'])
+          && request.resource.data.avtorId == jaz()
+          && request.resource.data.vzdevek == mojVzdevek()
+          && request.resource.data.besedilo is string
+          && request.resource.data.besedilo.size() > 0
+          && request.resource.data.besedilo.size() <= 500
+          && request.resource.data.cas == request.time
+          && exists(/databases/$(database)/documents/objave/$(id));
+        // Komentar lahko izbriše: njegov avtor, avtor objave ali skrbnik.
+        allow delete: if prijavljen() && (
+          resource.data.avtorId == jaz() ||
+          get(/databases/$(database)/documents/objave/$(id)).data.avtorId == jaz() ||
+          skrbnik()
+        );
       }
     }
 
-    // "Bil sem tu" pri vrhovih
+    // Za iskanje vseh komentarjev enega uporabnika (brisanje računa).
+    match /{pot=**}/komentarji/{k} {
+      allow read: if true;
+    }
+
+    // ---------- "Bil sem tu" ----------
     match /obiski/{id} {
       allow read: if true;
-      allow create: if request.auth != null
-                    && request.resource.data.uid == request.auth.uid
-                    && id == request.auth.uid + '_' + request.resource.data.vrh;
-      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create: if prijavljen()
+        && request.resource.data.keys().hasOnly(['uid', 'vrh', 'cas'])
+        && request.resource.data.uid == jaz()
+        && niz(request.resource.data.vrh, 40)
+        && request.resource.data.cas == request.time
+        && id == jaz() + '_' + request.resource.data.vrh;
+      allow delete: if prijavljen() && resource.data.uid == jaz();
+    }
+
+    // ---------- Prijave neprimerne vsebine ----------
+    match /prijave/{id} {
+      allow create: if prijavljen()
+        && request.resource.data.keys().hasOnly(['prijaviteljId', 'objavaId', 'komentarId', 'razlog', 'cas'])
+        && request.resource.data.prijaviteljId == jaz()
+        && request.resource.data.objavaId is string
+        && (request.resource.data.komentarId == null || request.resource.data.komentarId is string)
+        && niz(request.resource.data.razlog, 300)
+        && request.resource.data.cas == request.time;
+      allow read, delete: if skrbnik();
+    }
+
+    // ---------- Skrbniki (doda jih Luka ročno v konzoli) ----------
+    match /skrbniki/{uid} {
+      allow read: if prijavljen() && uid == jaz();
+      allow write: if false;
     }
   }
 }
