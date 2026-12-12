@@ -4,12 +4,42 @@ import { $, esc, pomanjsajSliko } from "./skupno.js";
 import { rastline } from "./podatki.js";
 import { plantnetKljuc } from "./config.js";
 
-$("vodnik").innerHTML = rastline.map((r) => `
-  <article class="kartica vodnik-kartica">
-    <h3>${esc(r.ime)}</h3>
-    <p class="majhno"><em>${esc(r.latinsko)}</em></p>
-    <p>${esc(r.opis)}</p>
-  </article>`).join("");
+[...new Set(rastline.map((r) => r.skupina))].forEach((s) => {
+  const o = document.createElement("option");
+  o.textContent = s;
+  $("filter-skupina").appendChild(o);
+});
+
+const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+function izrisiVodnik() {
+  const iskanje = norm($("iskanje").value.trim());
+  const skupina = $("filter-skupina").value;
+  const seznam = rastline
+    .filter((r) => !skupina || r.skupina === skupina)
+    .filter((r) => !iskanje || norm(r.ime).includes(iskanje) || norm(r.latinsko).includes(iskanje) || norm(r.opis).includes(iskanje));
+  $("stevec").textContent = seznam.length === rastline.length ? `${rastline.length} rastlin` : `${seznam.length} od ${rastline.length} rastlin`;
+  $("vodnik").innerHTML = seznam.length
+    ? seznam.map((r) => `
+      <article class="kartica vodnik-kartica zival-kartica">
+        <div class="zival-slika">
+          <img src="${esc(r.slika)}" alt="${esc(r.ime)}" loading="lazy" decoding="async"${r.poz ? ` style="object-position:${esc(r.poz)}"` : ""}>
+        </div>
+        <div class="zival-vsebina">
+          <span class="skupina-oznaka">${esc(r.skupina)}</span>
+          <h3>${esc(r.ime)}</h3>
+          <p class="majhno"><em>${esc(r.latinsko)}</em></p>
+          <p>${esc(r.opis)}</p>
+          <a class="vir" href="${esc(r.vir)}" target="_blank" rel="noopener">Foto: Wikimedia</a>
+        </div>
+      </article>`).join("")
+    : '<p class="majhno">Ni zadetkov.</p>';
+}
+$("vodnik").addEventListener("error", (e) => {
+  if (e.target.tagName === "IMG") e.target.closest(".zival-slika")?.classList.add("brez-slike");
+}, true);
+["iskanje", "filter-skupina"].forEach((id) => $(id).addEventListener("input", izrisiVodnik));
+izrisiVodnik();
 
 // ---------- Pl@ntNet ----------
 // Najprej flora zahodne Evrope (vključuje Alpe), če ta projekt odpove, pa vse rastline.

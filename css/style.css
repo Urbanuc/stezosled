@@ -353,3 +353,6 @@ dialog h2 { margin-bottom: -0.4rem; }
 .skupina-oznaka { align-self: flex-start; font-size: 0.75rem; font-weight: 600; padding: 0.1rem 0.65rem; border-radius: 999px; background: var(--zelena-svetla); color: var(--zelena-temna); margin-bottom: 0.35rem; }
 .viri { margin-top: 1.5rem; }
 @media (max-width: 760px) { .filter-zivali { grid-template-columns: 1fr; } .filter-zivali input { grid-column: auto; } }
+
+/* Rože: širši vodnik, prepoznava ostane ožja */
+.prepoznava { max-width: 760px; }
