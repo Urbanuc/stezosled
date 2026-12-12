@@ -29,7 +29,7 @@ function izrisi() {
           <h3>${esc(z.ime)}</h3>
           <p class="majhno"><em>${esc(z.latinsko)}</em></p>
           <p>${esc(z.opis)}</p>
-          <a class="vir" href="${esc(z.vir)}" target="_blank" rel="noopener">Foto: Wikipedija</a>
+          <a class="vir" href="${esc(z.vir)}" target="_blank" rel="noopener">Foto: Wikimedia</a>
         </div>
       </article>`).join("")
     : '<p class="majhno">Ni zadetkov.</p>';
