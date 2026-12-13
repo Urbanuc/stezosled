@@ -1,7 +1,7 @@
 // Stran Skupnost: objave, všečki, komentarji, filter po vrhu, prijave in brisanje.
 import {
   db, auth, $, esc, avatar, kdaj, pripraviSliko, onUporabnik, odpriPrijavo, potrebujeProfil, jePreverjen,
-  prevediNapako, opisNapake, potrdi, prijaviVsebino, izbrisiObjavo, sklanjaj, IKONE,
+  prevediNapako, opisNapake, potrdi, prijaviVsebino, izbrisiObjavo, sklanjaj, imeZa, onImena, IKONE,
 } from "./skupno.js";
 import * as skupno from "./skupno.js";
 import {
@@ -184,7 +184,8 @@ $("vroci-vrhovi").addEventListener("click", (e) => {
 $("filter-ponastavi").addEventListener("click", () => nastaviFilter(""));
 
 // ---------- Tok ----------
-const imeAvtorja = (o) => o.vzdevek || "Planinec";
+const imeAvtorja = (o) => imeZa(o.avtorId, o.vzdevek);
+onImena(() => izrisiTok());
 
 function izrisiTok() {
   odjavaKomentarjev.forEach((f) => f());
@@ -213,7 +214,7 @@ function izrisiTok() {
     el.dataset.id = o.id;
     el.innerHTML = `
       <header class="objava-glava">
-        ${avatar(o.vzdevek, o.avtorId, "velik")}
+        ${avatar(imeAvtorja(o), o.avtorId, "velik")}
         <div class="kdo">
           <strong>${esc(imeAvtorja(o))}</strong>
           <span class="majhno">${kdaj(o.cas)}</span>
@@ -320,8 +321,8 @@ function odpriKomentarje(el, id) {
         const kel = document.createElement("div");
         kel.className = "komentar";
         kel.dataset.komentar = d.id;
-        kel.innerHTML = `${avatar(k.vzdevek, k.avtorId)}<div class="komentar-telo">
-          <div class="komentar-vrstica"><strong>${esc(k.vzdevek || "Planinec")}</strong>
+        kel.innerHTML = `${avatar(imeZa(k.avtorId, k.vzdevek), k.avtorId)}<div class="komentar-telo">
+          <div class="komentar-vrstica"><strong>${esc(imeZa(k.avtorId, k.vzdevek))}</strong>
             <span class="majhno"> · ${kdaj(k.cas?.toDate ? k.cas.toDate() : null)}</span>
             <span class="komentar-gumbi">
               ${!moj ? `<button class="ikona-gumb mala prijavi" data-kakcija="prijavi" title="Prijavi" aria-label="Prijavi komentar">${IKONE.zastavicaMala}</button>` : ""}

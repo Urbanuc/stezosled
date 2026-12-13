@@ -6,7 +6,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
 import {
   getFirestore, doc, getDoc, getDocs, addDoc, deleteDoc, updateDoc, writeBatch, collection, collectionGroup,
-  query, where, serverTimestamp, arrayRemove,
+  query, where, serverTimestamp, arrayRemove, onSnapshot,
 } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -174,6 +174,7 @@ $("glava").innerHTML = `
             <span class="avatar" id="avatar-glava"></span><span id="uporabnik-ime"></span>
           </button>
           <div id="uporabnik-meni" class="uporabnik-meni" role="menu" hidden>
+            <button type="button" role="menuitem" id="gumb-uredi-profil">Uredi profil</button>
             <button type="button" role="menuitem" id="gumb-odjava">Odjava</button>
             <button type="button" role="menuitem" id="gumb-izbrisi-racun" class="nevarno">Izbriši račun</button>
           </div>
@@ -181,6 +182,22 @@ $("glava").innerHTML = `
       </div>
     </div>
   </header>
+
+  <dialog id="profil-dialog">
+    <form id="obrazec-profil" method="dialog">
+      <h2>Uredi profil</h2>
+      <label class="majhno" for="profil-ime">Ime ali vzdevek (vidno vsem)</label>
+      <input id="profil-ime" type="text" required minlength="3" maxlength="20" autocomplete="off">
+      <p class="majhno">3–20 znakov: črke (tudi č, š, ž, ć, đ), številke, presledki ter _ . -</p>
+      <p class="majhno">E-pošta (vidiš jo samo ti): <strong id="profil-email"></strong></p>
+      <button type="button" class="povezava-gumb levo" id="profil-geslo">Pošlji mi povezavo za novo geslo</button>
+      <p id="profil-napaka" class="napaka" role="alert"></p>
+      <div class="gumbi">
+        <button type="submit" class="gumb" id="profil-shrani">Shrani</button>
+        <button type="button" class="povezava-gumb" id="profil-zapri">Prekliči</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="prijava-dialog">
     <form id="obrazec-prijava" method="dialog">
@@ -423,6 +440,83 @@ $("obrazec-vzdevek").addEventListener("submit", async (e) => {
     gumb.disabled = false;
   }
 });
+
+// ---------- Uredi profil (sprememba imena, novo geslo) ----------
+$("gumb-uredi-profil").addEventListener("click", () => {
+  zapriMeni();
+  if (!uporabnik) return;
+  if (!profil) return odpriVzdevek();
+  $("profil-ime").value = profil.vzdevek;
+  $("profil-email").textContent = uporabnik.email || "";
+  $("profil-napaka").textContent = "";
+  $("profil-geslo").hidden = !uporabnik.providerData.some((p) => p.providerId === "password");
+  $("profil-dialog").showModal();
+});
+$("profil-zapri").addEventListener("click", () => $("profil-dialog").close());
+$("profil-geslo").addEventListener("click", async () => {
+  try { await sendPasswordResetEmail(auth, uporabnik.email); } catch { /* isto sporočilo */ }
+  obvesti("Poslali smo ti povezavo za novo geslo. Preveri e-pošto.", 10);
+});
+$("obrazec-profil").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const u = uporabnik;
+  if (!u || !profil) return;
+  const novo = $("profil-ime").value.trim().replace(/\s+/g, " ");
+  const staro = profil.vzdevek;
+  if (novo === staro) return $("profil-dialog").close();
+  if (!VZDEVEK_RE.test(novo)) {
+    $("profil-napaka").textContent = "Ime mora imeti 3–20 znakov: črke, številke, presledki ter _ . -";
+    return;
+  }
+  const gumb = $("profil-shrani");
+  gumb.disabled = true;
+  try {
+    const kNovo = kljucVzdevka(novo);
+    const kStaro = kljucVzdevka(staro);
+    if (kNovo !== kStaro && (await getDoc(doc(db, "vzdevki", kNovo))).exists()) {
+      $("profil-napaka").textContent = "To ime je že zasedeno.";
+      return;
+    }
+    // Hkrati: novo ime v profil, nov zapis v »vzdevki«, stari zapis izbrišemo.
+    const b = writeBatch(db);
+    b.update(doc(db, "uporabniki", u.uid), { vzdevek: novo });
+    if (kNovo !== kStaro) {
+      b.set(doc(db, "vzdevki", kNovo), { uid: u.uid });
+      b.delete(doc(db, "vzdevki", kStaro));
+    }
+    await b.commit();
+    profil = { vzdevek: novo };
+    imena.set(u.uid, novo);
+    $("profil-dialog").close();
+    posodobiGlavo();
+    obvestiPoslusalce();
+    poslusalciImen.forEach((cb) => cb());
+    obvesti("Ime je spremenjeno.");
+  } catch (err) {
+    $("profil-napaka").textContent = err.code === "permission-denied" ? "To ime je že zasedeno." : prevediNapako(err.code);
+  } finally {
+    gumb.disabled = false;
+  }
+});
+
+// ---------- Trenutna imena uporabnikov ----------
+// Objave hranijo ime ob objavi; če ga uporabnik spremeni, prikažemo novo ime iz profila.
+const imena = new Map();
+const poslusalciImen = [];
+let imenaZagnana = false;
+export function imeZa(uid, shranjeno) {
+  return imena.get(uid) || shranjeno || "Planinec";
+}
+export function onImena(cb) {
+  poslusalciImen.push(cb);
+  if (imenaZagnana) return;
+  imenaZagnana = true;
+  onSnapshot(collection(db, "uporabniki"), (snap) => {
+    imena.clear();
+    snap.forEach((d) => imena.set(d.id, d.data().vzdevek));
+    poslusalciImen.forEach((f) => f());
+  }, () => { /* brez imen prikažemo shranjena */ });
+}
 
 // ---------- Prijava neprimerne vsebine ----------
 let prijavaCilj = null;

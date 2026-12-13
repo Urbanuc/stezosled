@@ -29,7 +29,17 @@ service cloud.firestore {
         && request.resource.data.vzdevek.matches('^[A-Za-z0-9ČŠŽčšžĆćĐđ_.-][A-Za-z0-9ČŠŽčšžĆćĐđ_. -]{1,18}[A-Za-z0-9ČŠŽčšžĆćĐđ_.-]$')
         && request.resource.data.ustvarjeno == request.time
         && getAfter(/databases/$(database)/documents/vzdevki/$(request.resource.data.vzdevek.lower())).data.uid == jaz();
-      allow update: if false;
+      // Sprememba imena: hkrati se ustvari nov zapis v »vzdevki« in izbriše stari
+      // (razen če se spremenijo samo velike/male črke, ko ključ ostane isti).
+      allow update: if prijavljen() && uid == jaz()
+        && request.resource.data.keys().hasOnly(['vzdevek', 'ustvarjeno'])
+        && request.resource.data.ustvarjeno == resource.data.ustvarjeno
+        && request.resource.data.vzdevek is string
+        && request.resource.data.vzdevek.matches('^[A-Za-z0-9ČŠŽčšžĆćĐđ_.-][A-Za-z0-9ČŠŽčšžĆćĐđ_. -]{1,18}[A-Za-z0-9ČŠŽčšžĆćĐđ_.-]$')
+        && request.resource.data.vzdevek != resource.data.vzdevek
+        && getAfter(/databases/$(database)/documents/vzdevki/$(request.resource.data.vzdevek.lower())).data.uid == jaz()
+        && (request.resource.data.vzdevek.lower() == resource.data.vzdevek.lower()
+            || !existsAfter(/databases/$(database)/documents/vzdevki/$(resource.data.vzdevek.lower())));
       allow delete: if prijavljen() && uid == jaz();
     }
 
