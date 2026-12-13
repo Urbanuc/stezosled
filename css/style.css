@@ -369,7 +369,8 @@ dialog h2 { margin-bottom: -0.4rem; }
 .uporabnik-gumb:hover, .uporabnik-gumb[aria-expanded="true"] { background: var(--rob); }
 .uporabnik-meni { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 180px; background: var(--povrsina); border: 1px solid var(--rob-mocan); border-radius: 14px; padding: 0.35rem; box-shadow: var(--senca-dvig); display: grid; }
 .uporabnik-meni button { text-align: left; background: none; border: none; font: inherit; padding: 0.6rem 0.8rem; border-radius: 10px; cursor: pointer; color: var(--crnilo); }
-.uporabnik-meni button:hover { background: var(--povrsina-2); }
+.uporabnik-meni button:hover, .uporabnik-meni .meni-povezava:hover { background: var(--povrsina-2); }
+.uporabnik-meni .meni-povezava { display: block; text-align: left; padding: 0.6rem 0.8rem; border-radius: 10px; color: var(--crnilo); text-decoration: none; font-weight: 600; }
 .uporabnik-meni .nevarno, .nevarno { color: var(--rdeca); }
 .gumb-nevarno { background: var(--rdeca); }
 .gumb-nevarno:hover { background: oklch(50% 0.19 27); }

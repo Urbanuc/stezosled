@@ -174,6 +174,7 @@ $("glava").innerHTML = `
             <span class="avatar" id="avatar-glava"></span><span id="uporabnik-ime"></span>
           </button>
           <div id="uporabnik-meni" class="uporabnik-meni" role="menu" hidden>
+            <a href="skrbnik.html" role="menuitem" id="povezava-skrbnik" class="meni-povezava" hidden>Skrbniška plošča</a>
             <button type="button" role="menuitem" id="gumb-uredi-profil">Uredi profil</button>
             <button type="button" role="menuitem" id="gumb-odjava">Odjava</button>
             <button type="button" role="menuitem" id="gumb-izbrisi-racun" class="nevarno">Izbriši račun</button>
@@ -637,6 +638,7 @@ function posodobiGlavo() {
   const u = uporabnik;
   $("gumb-prijava").hidden = !!u;
   $("uporabnik-info").hidden = !u;
+  $("povezava-skrbnik").hidden = !(u && jeSkrbnik);
   if (!u) { zapriMeni(); return; }
   const vzdevek = profil?.vzdevek || "Brez vzdevka";
   $("uporabnik-ime").textContent = vzdevek;
