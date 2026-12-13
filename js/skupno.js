@@ -203,12 +203,12 @@ $("glava").innerHTML = `
 
   <dialog id="vzdevek-dialog">
     <form id="obrazec-vzdevek" method="dialog">
-      <h2>Izberi vzdevek</h2>
-      <p class="majhno">Vzdevek bo viden pri tvojih objavah in komentarjih.</p>
+      <h2>Izberi ime ali vzdevek</h2>
+      <p class="majhno">Ime bo vidno pri tvojih objavah in komentarjih.</p>
       <input id="vzdevek-polje" type="text" required minlength="3" maxlength="20" autocomplete="off"
-        placeholder="npr. gorski_svizec" aria-describedby="vzdevek-opozorilo">
-      <p id="vzdevek-opozorilo" class="opozorilo-mala">Ne uporabljaj pravega imena in priimka. Vzdevek bo viden vsem.</p>
-      <p class="majhno">3–20 znakov: črke (tudi č, š, ž, ć, đ), številke ter _ . -</p>
+        placeholder="npr. Luka ali gorski_svizec" aria-describedby="vzdevek-opozorilo">
+      <p id="vzdevek-opozorilo" class="opozorilo-mala">Lahko uporabiš pravo ime ali vzdevek. Vidno bo vsem obiskovalcem.</p>
+      <p class="majhno">3–20 znakov: črke (tudi č, š, ž, ć, đ), številke, presledki ter _ . -</p>
       <p id="vzdevek-napaka" class="napaka" role="alert"></p>
       <div class="gumbi">
         <button type="submit" class="gumb" id="vzdevek-shrani">Shrani</button>
@@ -368,7 +368,8 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") zapriMeni(
 $("gumb-odjava").addEventListener("click", () => { zapriMeni(); signOut(auth); });
 
 // ---------- Vzdevek ----------
-export const VZDEVEK_RE = /^[A-Za-z0-9ČŠŽčšžĆćĐđ_.-]{3,20}$/;
+// 3–20 znakov; dovoljeni so tudi presledki (za pravo ime), a ne na začetku ali koncu.
+export const VZDEVEK_RE = /^[A-Za-z0-9ČŠŽčšžĆćĐđ_.-][A-Za-z0-9ČŠŽčšžĆćĐđ_. -]{1,18}[A-Za-z0-9ČŠŽčšžĆćĐđ_.-]$/;
 // Ključ v zbirki »vzdevki«: enako kot .lower() v pravilih baze, ki spremeni v male črke samo A–Z
 // (velikih Č, Š, Ž, Ć, Đ ne). Zato tukaj ne uporabljamo toLowerCase().
 export const kljucVzdevka = (v) => v.replace(/[A-Z]/g, (c) => c.toLowerCase());
@@ -385,18 +386,18 @@ export function potrebujeProfil() {
 }
 
 $("vzdevek-polje").addEventListener("input", () => {
-  const v = $("vzdevek-polje").value.trim();
+  const v = $("vzdevek-polje").value.trim().replace(/\s+/g, " ");
   $("vzdevek-napaka").textContent = v && !VZDEVEK_RE.test(v)
-    ? "Vzdevek mora imeti 3–20 znakov: črke, številke ter _ . -" : "";
+    ? "Ime mora imeti 3–20 znakov: črke, številke, presledki ter _ . -" : "";
 });
 $("vzdevek-zapri").addEventListener("click", () => $("vzdevek-dialog").close());
 $("obrazec-vzdevek").addEventListener("submit", async (e) => {
   e.preventDefault();
   const u = uporabnik;
   if (!u) return;
-  const v = $("vzdevek-polje").value.trim();
+  const v = $("vzdevek-polje").value.trim().replace(/\s+/g, " ");
   if (!VZDEVEK_RE.test(v)) {
-    $("vzdevek-napaka").textContent = "Vzdevek mora imeti 3–20 znakov: črke, številke ter _ . -";
+    $("vzdevek-napaka").textContent = "Ime mora imeti 3–20 znakov: črke, številke, presledki ter _ . -";
     return;
   }
   const gumb = $("vzdevek-shrani");

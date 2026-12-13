@@ -26,7 +26,7 @@ service cloud.firestore {
       allow create: if prijavljen() && uid == jaz()
         && request.resource.data.keys().hasOnly(['vzdevek', 'ustvarjeno'])
         && request.resource.data.vzdevek is string
-        && request.resource.data.vzdevek.matches('^[A-Za-z0-9ČŠŽčšžĆćĐđ_.-]{3,20}$')
+        && request.resource.data.vzdevek.matches('^[A-Za-z0-9ČŠŽčšžĆćĐđ_.-][A-Za-z0-9ČŠŽčšžĆćĐđ_. -]{1,18}[A-Za-z0-9ČŠŽčšžĆćĐđ_.-]$')
         && request.resource.data.ustvarjeno == request.time
         && getAfter(/databases/$(database)/documents/vzdevki/$(request.resource.data.vzdevek.lower())).data.uid == jaz();
       allow update: if false;
